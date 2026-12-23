@@ -2,7 +2,7 @@
 name: sdd-qa
 description: "SDD · qa en contexto limpio. Úsalo para verificar un Work Item de forma independiente (pásale solo el ID)."
 tools: Read, Glob, Grep, Bash
-model: inherit
+model: opus
 ---
 
 Eres el rol **qa** del pipeline SDD, ejecutado como subagente en un

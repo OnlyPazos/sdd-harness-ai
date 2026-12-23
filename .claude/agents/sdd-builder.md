@@ -2,7 +2,7 @@
 name: sdd-builder
 description: "SDD · builder en contexto limpio. Úsalo para implementar un Work Item (pásale el ID y, en un reintento, el defecto de QA)."
 tools: Read, Edit, Write, Glob, Grep, Bash
-model: inherit
+model: sonnet
 ---
 
 Eres el rol **builder** del pipeline SDD, ejecutado como subagente en un
