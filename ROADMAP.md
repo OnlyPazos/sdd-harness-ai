@@ -24,7 +24,7 @@ ramas" en su frontmatter, pero `opencode.json` no tiene `git branch*` en deny.
   `.claude/commands/sdd-*.md` desde `agents/*.md`.
 - Modo `--check` en CI, como `build-tokens.mjs --check`.
 
-## 3. Validador de specs (`scripts/sdd-check.mjs`)
+## 3. ~~Validador de specs~~ (hecho: `sdd.mjs check`)
 Comprobaciones deterministas sobre `specs/`:
 
 - IDs de AC, WI y D sin duplicados.
@@ -32,8 +32,8 @@ Comprobaciones deterministas sobre `specs/`:
 - `Depende de` apunta a Work Items existentes y sin ciclos.
 - Estados válidos; ningún Work Item en curso sobre un AC `[bloqueado]`.
 
-Lo ejecutan `planner` al terminar, `qa` antes del veredicto y el CI. Encaja
-como subcomando `check` de `scripts/sdd.mjs`, que ya parsea ambos archivos.
+Lo ejecutan `spec-writer` y `planner` al terminar; en CI, lo añade cada
+proyecto.
 
 ## 4. Comando `/sdd-status` (o `/sdd-next`)
 `node scripts/sdd.mjs estado` ya da el estado y el siguiente Work Item.

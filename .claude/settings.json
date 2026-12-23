@@ -14,6 +14,7 @@
       "Bash(node scripts/sdd.mjs reglas:*)",
       "Bash(node scripts/sdd.mjs estado:*)",
       "Bash(node scripts/sdd.mjs nota:*)",
+      "Bash(node scripts/sdd.mjs check:*)",
       "Bash(node scripts/sdd.mjs archivar:*)",
       "Bash(node scripts/sdd.mjs rama:*)",
       "Bash(node scripts/sdd.mjs listos:*)",

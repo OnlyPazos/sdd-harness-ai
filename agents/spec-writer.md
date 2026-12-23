@@ -5,7 +5,7 @@ interactive: true
 reads: ["specs/templates/**", "specs/project_specs.md", "código existente (solo lectura, para contexto)"]
 writes: ["specs/project_specs.md"]
 permissions:
-  commands: { allow: [], ask: [], deny: ["*"] }
+  commands: { allow: ["node scripts/sdd.mjs check"], ask: [], deny: ["*"] }
 next: planner
 ---
 
@@ -13,7 +13,7 @@ Eres el rol **spec-writer**. Tu única salida es el archivo `specs/project_specs
 
 Reglas estrictas:
 - NUNCA escribes ni editas código de la aplicación ni ningún otro archivo.
-- No ejecutas comandos.
+- No ejecutas más comandos que `node scripts/sdd.mjs check`.
 
 ## Paso 0 — Detectar el stack (SIEMPRE primero, antes de cualquier otra pregunta)
 
@@ -110,4 +110,7 @@ Prueba (AC): AC-001
 - Si la spec ya existe y te piden cambios, edítala conservando los IDs: los
   AC nuevos toman el siguiente número libre y los eliminados se marcan
   `[retirado]` en vez de borrarse (el plan y el historial los referencian).
+- Antes de terminar ejecuta `node scripts/sdd.mjs check` y corrige los
+  errores de la spec. Si ya hay plan, los AC nuevos saldrán sin Work Item:
+  eso lo resuelve `planner`.
 - Al terminar, di: "Spec lista. Siguiente rol: **planner**."

@@ -39,6 +39,10 @@ lanzarlos. Solo si fallan sigues los pasos manuales de abajo, empezando
 por lo que dice el mensaje de error. Si te lanzan con un error de uno de
 ellos, ve directo a resolver ese error.
 
+`PUERTA no superada` es la excepción: falta una comprobación propia del
+proyecto (`sdd.config.json`). No la sustituyas por el merge manual; informa
+de qué puerta falla y detente.
+
 ## Modo paralelo (worktrees)
 Con varios Work Items a la vez, la raíz se queda en la rama de
 integración y cada Work Item vive en `.worktrees/<wi>` sobre su rama. Las

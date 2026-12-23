@@ -16,6 +16,10 @@
 //                             AGENTS.md) y, con --nota, la añade al Historial QA
 //   nota <WI> "texto"         añade una entrada al Historial QA sin cambiar
 //                             el Estado (p. ej. un BLOQUEADO de qa)
+//   check                     valida la spec y el plan: IDs repetidos, Acceptance
+//                             Checks sin Work Item, dependencias inexistentes o
+//                             en ciclo y Estados. Los errores salen con código
+//                             1; los avisos, no
 //   archivar                  mueve los Work Items integrados a
 //                             specs/work_items.done.md
 //   rama <WI>                 crea la "Rama sugerida" desde la rama de
@@ -28,7 +32,16 @@
 //                             abiertos. Un conflicto solo en work_items.md
 //                             lo resuelve (bloque del Work Item de su rama,
 //                             el resto de integración); cualquier otro
-//                             aborta el merge y sale con código 1
+//                             aborta el merge y sale con código 1. Antes
+//                             ejecuta las puertas del proyecto, si las hay
+//
+// Puertas: comprobaciones propias del proyecto que `integrar` exige además
+// del PASS de qa. Se declaran en sdd.config.json, en la raíz:
+//   { "puertas": ["node scripts/mi-puerta.mjs"] }
+// Cada comando recibe el ID del Work Item como último argumento, corre en el
+// checkout de su rama y, si sale con un código distinto de 0, no se integra
+// ni se cambia nada. La lista se lee de la rama de integración: un Work Item
+// no puede quitarse sus propias puertas.
 //
 // Modo paralelo (varios Work Items a la vez, cada uno en su worktree; la
 // raíz se queda en la rama de integración):
@@ -84,6 +97,8 @@ const TRANSICIONES = {
 // Una entrada del Historial QA es un resumen: la evidencia completa va en el
 // informe del rol, no en el plan, que todos los roles leen.
 const MAX_NOTA = 500;
+const CONFIG_REL = 'sdd.config.json';
+const TIMEOUT_PUERTA = 5 * 60_000; // por debajo de los 10 min en que caduca el bloqueo
 const MAX_BUFFER = 64 * 1024 * 1024;
 
 const fallo = (msg) => {
@@ -447,6 +462,113 @@ const resolverConflictos = (cwd, integ, rama, id) => {
   return true;
 };
 
+// Lista de puertas de un sdd.config.json (texto null: el archivo no existe).
+const leerPuertas = (contenido) => {
+  if (contenido === null) return [];
+  let config;
+  try {
+    config = JSON.parse(contenido);
+  } catch (e) {
+    fallo(`${CONFIG_REL} no es JSON válido: ${e.message}`);
+  }
+  const puertas = config?.puertas ?? [];
+  if (!Array.isArray(puertas) || puertas.some((c) => typeof c !== 'string' || !c.trim())) {
+    fallo(`${CONFIG_REL}: "puertas" debe ser una lista de comandos.`);
+  }
+  return puertas;
+};
+const pasarPuertas = (id, dir, integ) => {
+  const enIntegracion = ejecutarGit(['show', `${integ}:${CONFIG_REL}`]);
+  const puertas = leerPuertas(enIntegracion.status === 0 ? enIntegracion.stdout : null);
+  // El ID acaba en una línea de shell.
+  if (puertas.length && !/^WI-[A-Za-z0-9]+-[A-Za-z0-9]+$/.test(id)) fallo(`ID no válido para las puertas: ${id}.`);
+  for (const puerta of puertas) {
+    const r = spawnSync(`${puerta} ${id}`, { cwd: dir, shell: true, encoding: 'utf8', maxBuffer: MAX_BUFFER, timeout: TIMEOUT_PUERTA });
+    if (r.status === 0) continue;
+    const salida = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-15).join('\n');
+    const motivo = r.error?.code === 'ETIMEDOUT' ? `más de ${TIMEOUT_PUERTA / 60_000} minutos sin terminar` : salida || r.error?.message || `código ${r.status}`;
+    fallo(`PUERTA no superada (${puerta}): ${id} no se integra.\n${motivo}`);
+  }
+  return puertas;
+};
+
+// Problemas de la spec y del plan. Los errores rompen el pipeline; los
+// avisos son huecos que conviene arreglar (o de planes antiguos).
+const validar = () => {
+  const errores = [];
+  const avisos = [];
+  const spec = leer(SPEC) ?? fallo('No existe specs/project_specs.md. Lo genera el rol spec-writer.');
+  const cabecera = (s) => s.doc.lineas[s.ini];
+  const repetidos = (lista) => {
+    const vistos = new Set();
+    for (const { id } of lista) {
+      if (vistos.has(id)) errores.push(`${id} está repetido.`);
+      vistos.add(id);
+    }
+    return vistos;
+  };
+  const acs = secciones(spec, /^### (AC-\d+[a-z]?)\b/, 3);
+  const ds = secciones(spec, /^### (D-\d+[a-z]?)\b/, 3);
+  const idsAc = repetidos(acs);
+  repetidos(ds);
+  if (!acs.length) errores.push('La spec no tiene Acceptance Checks (### AC-001 …).');
+  const bloqueados = new Set(acs.filter((a) => /\[bloqueado\]/.test(cabecera(a))).map((a) => a.id));
+  const retirados = new Set(acs.filter((a) => /\[retirado/.test(cabecera(a))).map((a) => a.id));
+  for (const d of ds) {
+    if (/\[retirada/.test(cabecera(d))) continue;
+    const prueba = d.doc.lineas.slice(d.ini, d.fin).find((l) => /^Prueba/.test(l));
+    const refs = ids(prueba, RE_AC);
+    if (!refs.length) avisos.push(`${d.id} no dice qué AC la prueban: \`show\` no la enseñará por su línea "Prueba (AC)".`);
+    for (const a of refs) if (!idsAc.has(a)) avisos.push(`${d.id} cita ${a}, que no existe.`);
+  }
+  const config = join(ROOT, CONFIG_REL);
+  leerPuertas(existsSync(config) ? readFileSync(config, 'utf8') : null);
+  // Tras spec-writer todavía no hay plan: solo se valida la spec.
+  if (!existsSync(join(ROOT, PLAN_REL))) return { errores, avisos, resumen: `${acs.length} Acceptance Checks, ${ds.length} decisiones, sin plan todavía` };
+
+  const p = cargarPlan();
+  const wis = p.wis;
+  // Un Work Item retirado lleva la marca en la cabecera y no cuenta como tal.
+  const wisRetirados = new Set([p.plan, p.done].filter(Boolean).flatMap((d) => secciones(d, /^## (WI-\S+)\s+\[retirado/, 2)).map((s) => s.id));
+  repetidos(wis);
+  const cubiertos = new Set(wis.flatMap((w) => w.acs));
+  for (const { id } of acs) if (!cubiertos.has(id) && !bloqueados.has(id) && !retirados.has(id)) errores.push(`${id} no lo cubre ningún Work Item.`);
+  const ramas = new Map();
+  for (const w of wis) {
+    const hecho = w.estado === 'integrado';
+    if (!ESTADOS.includes(w.estado)) errores.push(`${w.id}: Estado no válido "${w.estado}".`);
+    if (!w.acs.length) (hecho ? avisos : errores).push(`${w.id}: sin Acceptance Checks.`);
+    for (const a of w.acs) {
+      if (!idsAc.has(a)) (hecho ? avisos : errores).push(`${w.id} cita ${a}, que no existe en la spec.`);
+      else if (!hecho && bloqueados.has(a)) errores.push(`${w.id} trabaja sobre ${a}, que está [bloqueado].`);
+      else if (!hecho && retirados.has(a)) errores.push(`${w.id} trabaja sobre ${a}, que está [retirado].`);
+    }
+    for (const d of w.deps) {
+      if (p.porId.has(d)) continue;
+      const motivo = wisRetirados.has(d) ? 'está [retirado]' : 'no existe';
+      (hecho ? avisos : errores).push(`${w.id} depende de ${d}, que ${motivo}.`);
+    }
+    if (hecho) continue;
+    const rol = campo(w, 'Rol')?.valor;
+    if (rol && !existsSync(join(ROOT, 'agents', `${rol}.md`))) errores.push(`${w.id}: no existe agents/${rol}.md, el rol que pide.`);
+    if (!w.rama) errores.push(`${w.id}: sin "Rama sugerida".`);
+    else if (ramas.has(w.rama)) errores.push(`${w.id} y ${ramas.get(w.rama)} tienen la misma "Rama sugerida".`);
+    else ramas.set(w.rama, w.id);
+    if (!w.toca.length) avisos.push(`${w.id}: sin "Toca"; en paralelo irá solo.`);
+  }
+  // Ciclos: se van quitando los que tienen las dependencias resueltas (las
+  // que no existen ya se han avisado); lo que quede está en un ciclo.
+  let resto = wis;
+  for (;;) {
+    const quedan = new Set(resto.map((w) => w.id));
+    const sigue = resto.filter((w) => w.deps.some((d) => quedan.has(d)));
+    if (sigue.length === resto.length) break;
+    resto = sigue;
+  }
+  if (resto.length) errores.push(`Dependencias en ciclo (o que dependen de uno): ${resumen(resto.map((w) => w.id), 10)}.`);
+  return { errores, avisos, resumen: `${acs.length} Acceptance Checks, ${ds.length} decisiones, ${wis.length} Work Items` };
+};
+
 // ---------- Comandos ----------
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -559,6 +681,14 @@ switch (cmd) {
       const f = leer(join(ROOT, ref));
       console.log(`\n===== ${ref} =====\n${f ? f.lineas.join('\n').trim() : '(no existe)'}`);
     }
+    break;
+  }
+
+  case 'check': {
+    const { errores, avisos, resumen: total } = validar();
+    if (avisos.length) console.log(`Avisos (${avisos.length}):\n${avisos.map((a) => `  - ${a}`).join('\n')}`);
+    if (errores.length) fallo(`Errores (${errores.length}):\n${errores.map((e) => `  - ${e}`).join('\n')}`);
+    console.log(`specs/ sin errores: ${total}.`);
     break;
   }
 
@@ -804,6 +934,8 @@ switch (cmd) {
       if (ajenos.length) fallo(`${rama} tiene cambios sin commitear fuera de ${PLAN_REL} (${resumen(ajenos)}): revísalo con git-manager.`);
       const w = buscar(cargarPlan({ dir }), id);
       if (w.estado !== 'verificado') fallo(`${id} está en "${w.estado}", no en "verificado": no se integra sin el PASS de qa.`);
+      const puertas = pasarPuertas(id, dir, integ);
+      if (puertas.length) hechos.push(`puertas superadas: ${puertas.join(', ')}`);
       const previo = commitearEstado(dir, id, 'verificado');
       if (previo) hechos.push(`${previo} (en ${rama})`);
       const commits = lineasDe(git('log', '--format=%s', `${integ}..${rama}`));
@@ -857,11 +989,11 @@ switch (cmd) {
           hechos.push(`chore(specs): archiva ${movidos.length} Work Items integrados`);
         }
       }
-      console.log(`${id}: integrado en ${integ}. Commits:\n${hechos.map((h) => `  - ${h}`).join('\n')}`);
+      console.log(`${id}: integrado en ${integ}. Pasos:\n${hechos.map((h) => `  - ${h}`).join('\n')}`);
     });
     break;
   }
 
   default:
-    fallo('Uso: node scripts/sdd.mjs <estado [--todos] | show <WI> | reglas | estado <WI> <nuevo> [--nota "texto"] | nota <WI> "texto" | archivar | rama <WI> | integrar <WI> | listos [--max N] | worktree <WI> [--sin-deps] | actualizar <WI> | liberar <WI>>');
+    fallo('Uso: node scripts/sdd.mjs <estado [--todos] | show <WI> | reglas | estado <WI> <nuevo> [--nota "texto"] | nota <WI> "texto" | check | archivar | rama <WI> | integrar <WI> | listos [--max N] | worktree <WI> [--sin-deps] | actualizar <WI> | liberar <WI>>');
 }

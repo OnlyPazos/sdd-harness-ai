@@ -88,6 +88,12 @@ fuente de verdad del avance. Cada rol solo puede hacer SUS transiciones:
 Las transiciones se hacen con `node scripts/sdd.mjs estado <WI> <nuevo>`,
 que rechaza las que no están en la tabla, no editando el archivo a mano.
 
+`node scripts/sdd.mjs check` valida la spec y el plan (IDs, cobertura de AC,
+dependencias, Estados); lo ejecutan `spec-writer` y `planner` al terminar.
+Un proyecto puede exigir más que el PASS de qa para integrar: `integrar`
+ejecuta los comandos de `puertas` de `sdd.config.json`, leídos de la rama de
+integración, y se niega si alguno falla.
+
 ## Reglas comunes a todos los roles
 
 - **Permisos**: el bloque `permissions` del frontmatter de cada rol es
