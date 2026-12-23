@@ -116,6 +116,29 @@ un conflicto se niegan y lo resuelve `git-manager`. Es lo que usa
 `orchestrator`. Cuando no queda ninguna rama de Work Item abierta, los
 integrados se archivan en `specs/work_items.done.md`.
 
+### Validar la spec y el plan
+
+`node scripts/sdd.mjs check` encuentra IDs repetidos, Acceptance Checks sin
+Work Item, dependencias que no existen o en ciclo, Estados no válidos y Work
+Items sobre un AC bloqueado. Los errores salen con código 1, así que sirve en
+CI; los avisos (p. ej. un Work Item sin `Toca`) no.
+
+### Puertas: exigir algo más que qa
+
+Si el proyecto necesita otra comprobación antes de integrar (una revisión de
+seguridad, un build…), declárala en `sdd.config.json`, en la raíz:
+
+```json
+{ "puertas": ["node scripts/mi-puerta.mjs"] }
+```
+
+`integrar` ejecuta cada comando con el ID del Work Item al final, en el
+checkout de su rama, y si sale con un código distinto de 0 no integra. Cada
+una tiene 5 minutos. La lista se lee de la rama de integración, para que un
+Work Item no pueda quitarse sus puertas; el script que ejecutan sí es el de su
+rama, así que revisa los cambios en él. El instalador no crea ni toca
+`sdd.config.json`.
+
 ### Varios Work Items a la vez
 
 `/sdd-orchestrator --paralelo 3` (o "en paralelo" en OpenCode) mantiene

@@ -8,7 +8,7 @@
       "prompt": "{file:./agents/spec-writer.md}",
       "permission": {
         "edit": { "*": "deny", "specs/project_specs.md": "allow" },
-        "bash": { "*": "deny" }
+        "bash": { "*": "deny", "node scripts/sdd.mjs check": "allow" }
       }
     },
     "planner": {
@@ -17,7 +17,7 @@
       "prompt": "{file:./agents/planner.md}",
       "permission": {
         "edit": { "*": "deny", "specs/work_items.md": "allow" },
-        "bash": { "*": "deny", "node scripts/sdd.mjs estado*": "allow" }
+        "bash": { "*": "deny", "node scripts/sdd.mjs estado*": "allow", "node scripts/sdd.mjs check": "allow" }
       }
     },
     "orchestrator": {

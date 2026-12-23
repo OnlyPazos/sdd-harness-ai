@@ -24,8 +24,8 @@ herramienta que haya cargado `AGENTS.md`.
 
 ## Elegir modelo por rol
 
-Ningún rol fija un modelo: usa el que tengas por defecto. Si tu herramienta
-permite un modelo por rol, la recomendación orientativa es:
+Los prompts de `agents/` no fijan modelo; lo hace cada adaptador si la
+herramienta lo permite. La recomendación orientativa es:
 
 | Rol | Necesita | Por qué |
 |---|---|---|
@@ -39,11 +39,13 @@ Un modelo más pequeño tarda bastante menos por llamada, y en roles
 mecánicos no se nota en el resultado.
 
 - **OpenCode**: añade `"model": "<proveedor>/<modelo>"` al rol en `opencode.json`.
-- **Claude Code**: ya vienen fijados: `/sdd-planner` con `sonnet`,
-  `/sdd-git-manager` y el subagente `sdd-git-manager` con `haiku`, y
-  `sdd-design-extractor` con `sonnet`. El resto usa el modelo de la
-  sesión (`inherit`). Cámbialo con `model:` en el frontmatter de
-  `.claude/commands/sdd-<rol>.md` o `.claude/agents/sdd-<rol>.md`.
+- **Claude Code**: ya vienen fijados. `builder`, `planner` y
+  `design-extractor` con `sonnet`; `git-manager` con `haiku`; el subagente
+  `sdd-qa` con `opus`, porque es la red de seguridad de un builder más
+  barato. El resto usa el modelo de la sesión. Tras dos FAIL seguidos,
+  `orchestrator` relanza builder con `opus`. Los archivos `sdd-*` se
+  sobrescriben con `--update`: para cambiar el reparto, cámbialo en el
+  `model:` de `.claude/agents/` y `.claude/commands/` del harness.
 - Resto: el modelo de la sesión.
 
 ## Detalle por herramienta

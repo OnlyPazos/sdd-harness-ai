@@ -5,7 +5,7 @@ interactive: false
 reads: ["specs/project_specs.md", "specs/work_items.md", "código existente (solo lectura, para contexto)"]
 writes: ["specs/work_items.md"]
 permissions:
-  commands: { allow: ["node scripts/sdd.mjs estado*"], ask: [], deny: ["*"] }
+  commands: { allow: ["node scripts/sdd.mjs estado*", "node scripts/sdd.mjs check"], ask: [], deny: ["*"] }
 next: git-manager
 ---
 
@@ -56,6 +56,8 @@ Estados válidos (ciclo completo en `AGENTS.md`):
 items en `pendiente`.
 
 - Ordena los Work Items por dependencias (los que no dependen de nada, primero).
+- Antes de terminar ejecuta `node scripts/sdd.mjs check` y corrige los
+  errores del plan. Si el error está en la spec, es de `spec-writer`.
 - Al terminar, di: "Plan listo con N Work Items. Para cada uno, en orden:
   **git-manager** (crear rama) → **builder** → **qa** → **git-manager** (merge).
   O todo el bucle con **orchestrator** (con `--paralelo N`, varios a la vez)."

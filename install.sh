@@ -77,6 +77,13 @@ replace_block() {
   ' "$2"
 }
 
+# node es un programa de Windows en Git Bash/MSYS y no entiende /c/…: se le
+# pasan rutas nativas sin depender de la conversión automática de MSYS, que
+# puede estar desactivada (MSYS_NO_PATHCONV).
+ruta_node() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi
+}
+
 # Intenta actualizar $dest/$1 sin perder lo propio del proyecto. Deja el
 # resultado en $tmp y devuelve 1 si no es posible.
 smart_update() {
@@ -87,7 +94,8 @@ smart_update() {
     json)
       command -v node >/dev/null 2>&1 || return 1
       case $1 in opencode.json) merge=merge-opencode ;; *) merge=merge-claude-settings ;; esac
-      node "$src/scripts/$merge.mjs" "$src/$1" "$dest/$1" "$tmp" 2>/dev/null || return 1 ;;
+      node "$(ruta_node "$src/scripts/$merge.mjs")" "$(ruta_node "$src/$1")" \
+        "$(ruta_node "$dest/$1")" "$(ruta_node "$tmp")" || return 1 ;;
     *) return 1 ;;
   esac
 }

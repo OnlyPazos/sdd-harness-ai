@@ -53,7 +53,9 @@ ejecutar los roles a mano, cada uno en una sesión nueva.
 2. Subagente **builder**: "WI-AC-XXX" (en un reintento, añade el defecto
    que reportó qa, literal).
 3. Subagente **qa**: "WI-AC-XXX".
-   - FAIL → vuelve al paso 2. Tras el 3.er FAIL del mismo Work Item,
+   - FAIL → vuelve al paso 2. Tras el 2.º FAIL, lanza el builder con un
+     modelo superior al suyo si tu herramienta deja elegirlo al lanzarlo
+     (Claude Code: parámetro `model: opus`). Tras el 3.er FAIL del mismo Work Item,
      DETENTE y pregunta al usuario.
    - BLOQUEADO → DETENTE y pregunta al usuario.
 4. `node scripts/sdd.mjs integrar WI-AC-XXX`: commitea el Estado que dejó
@@ -87,7 +89,8 @@ Item vive en su worktree `.worktrees/<wi>`, que crea y retoma
      archivos que ese Work Item también toca, o por un conflicto, ejecuta
      `node scripts/sdd.mjs actualizar WI-AC-XXX` (lo devuelve a `qa`) y
      vuelve a lanzar **qa** (o builder, si deja el merge abierto: paso 2).
-   - FAIL → builder otra vez (paso 1, mismo worktree). Tras el 3.er FAIL
+   - FAIL → builder otra vez (paso 1, mismo worktree; tras el 2.º FAIL, con
+     un modelo superior, como en serie). Tras el 3.er FAIL
      del mismo Work Item, deja de lanzarle subagentes y pregunta al
      usuario cuando no quede nada más en marcha.
    - BLOQUEADO → igual: apártalo y pregunta al final.
@@ -117,6 +120,12 @@ rama de integración, cambios sin commitear, commits que no son de ese Work
 Item, conflicto), lanza el subagente **git-manager** con la acción, el ID
 y el mensaje de error literal. Si lo resuelve, sigue; si se detiene,
 detente tú también.
+
+Excepción: `PUERTA no superada` no es un fallo de git. `integrar` ha ejecutado
+una comprobación propia del proyecto (`sdd.config.json`) y no ha cambiado
+nada. Sigue lo que digan el mensaje y las reglas del proyecto en `AGENTS.md`
+(p. ej. lanzar el revisor que falta) y repite `integrar`. Si no dicen qué
+hacer, o falla otra vez por lo mismo, DETENTE.
 
 A cada subagente pásale solo el ID, el worktree si aplica y, en un
 reintento, el defecto: no le pases tu contexto ni lo que dijeron otros
